@@ -28,20 +28,22 @@ const loadState = () => {
   return { clients: [], quotes: [], reminders: [] };
 };
 
-let state = loadState();
+let state = {clients:[],quotes:[],reminders:[]};
+let cloud=null, userId=null, pending=Promise.resolve();
+const cloudStatus = msg => {document.querySelector('#cloud-status').textContent=msg;};
 
 const uid = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
 const saveState = () => {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    return true;
-  } catch {
-    setStatus('Impossible de sauvegarder les données sur cet appareil.');
-    return false;
-  }
+  if (!cloud || !userId) return false;
+  const id=userId, data=JSON.parse(JSON.stringify(state));
+  pending=pending.then(async()=>{
+    const {error}=await cloud.from('workspaces').upsert({user_id:id,data,updated_at:new Date().toISOString()});
+    if(error) throw error;
+    cloudStatus('Données synchronisées.');
+  }).catch(e=>cloudStatus('Échec de sauvegarde : '+e.message));
+  return true;
 };
-
 const setStatus = (message) => {
   workspaceStatus.textContent = message;
 };
@@ -354,3 +356,45 @@ reminderHistory.addEventListener('click', (event) => {
 
 document.querySelector('#year').textContent = new Date().getFullYear();
 render();
+
+const initCloud = async () => {
+ const form=document.querySelector('#auth-form'), logout=document.querySelector('#logout'), workspace=document.querySelector('#cloud-workspace');
+ if(!globalThis.supabase){cloudStatus('Service indisponible.');return;}
+ cloud=globalThis.supabase.createClient('https://qbcivobvekcccjcmhdso.supabase.co','sb_publishable_BR4_JBjG42i6tWHuO65NKA___TysnVb');
+ const open=async session=>{
+  workspace.hidden=true; form.hidden=!!session; logout.hidden=!session;
+  if(!session){userId=null;state={clients:[],quotes:[],reminders:[]};selectedQuoteIds.clear();render();return;}
+  cloudStatus('Chargement…');
+  const id=session.user.id;
+  const {data,error}=await cloud.from('workspaces').select('data').eq('user_id',id).maybeSingle();
+  if(error){cloudStatus('Chargement impossible : '+error.message);return;}
+  userId=id;
+  if(data){
+    if(!data.data || !['clients','quotes','reminders'].every(k=>Array.isArray(data.data[k]))){cloudStatus('Données non reconnues.');return;}
+    state=data.data;
+  } else {
+    state={clients:[],quotes:[],reminders:[]};
+    const local=loadState();
+    if(local.clients.length && confirm('Importer les données locales dans ce compte ?')){state=local;saveState();}
+  }
+  selectedQuoteIds.clear();activeReminderQuoteIds=[];document.querySelector('#reminder-composer').hidden=true;
+  render();workspace.hidden=false;cloudStatus('Connecté : '+session.user.email);
+ };
+ let busy=false;
+ const auth=async signup=>{
+  if(busy)return;busy=true;
+  try{
+   const email=document.querySelector('#auth-email').value.trim(),password=document.querySelector('#auth-password').value;
+   if(!email||password.length<6){cloudStatus('Renseigne ton e-mail et un mot de passe de 6 caractères minimum.');return;}
+   const {data,error}=signup?await cloud.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}}):await cloud.auth.signInWithPassword({email,password});
+   if(error)throw error;
+   if(data.session){form.reset();await open(data.session);}
+   else cloudStatus('Vérifie ton e-mail pour confirmer ton compte.');
+  }catch(e){cloudStatus(e.message);}finally{busy=false;}
+ };
+ form.addEventListener('submit',e=>{e.preventDefault();auth(false);});
+ document.querySelector('#signup').addEventListener('click',()=>auth(true));
+ logout.addEventListener('click',async()=>{await pending;const {error}=await cloud.auth.signOut();if(error){cloudStatus(error.message);return;}await open(null);cloudStatus('Déconnecté.');});
+ const {data,error}=await cloud.auth.getSession();if(error){cloudStatus(error.message);return;}await open(data.session);
+};
+initCloud().catch(e=>cloudStatus(e.message));
