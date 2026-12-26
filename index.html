@@ -10,6 +10,7 @@
     <title>DevisRelance — Vos devis, relancés au bon moment</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
     <script src="script.js" defer></script>
   </head>
   <body>
@@ -179,9 +180,16 @@
           <div class="section-heading">
             <p class="section-kicker">Espace de travail</p>
             <h2>Tes clients et tes relances.</h2>
-            <p>Ajoute tes clients, crée des devis et prépare tes relances. Les données sont sauvegardées sur cet appareil.</p>
+            <p>Ajoute tes clients, crée des devis et prépare tes relances. Connecte-toi pour retrouver tes données sur tes appareils.</p>
           </div>
-          <div class="workspace-stats" aria-label="Statistiques du workspace">
+          <div class="workspace-panel" id="auth-panel"><h3>Mon compte</h3>
+<form id="auth-form" class="workspace-form">
+<label>E-mail<input id="auth-email" type="email" autocomplete="email" required></label>
+<label>Mot de passe<input id="auth-password" type="password" minlength="6" autocomplete="current-password" required></label>
+<div class="form-actions"><button class="button" type="submit">Connexion</button><button class="button button-secondary" id="signup" type="button">Créer un compte</button></div></form>
+<button class="button button-secondary" id="logout" type="button" hidden>Déconnexion</button>
+<p id="cloud-status" role="status"></p></div><div id="cloud-workspace" hidden>
+<div class="workspace-stats" aria-label="Statistiques du workspace">
             <div class="workspace-stat"><span>Clients</span><strong id="stat-clients">0</strong></div>
             <div class="workspace-stat"><span>Devis en attente</span><strong id="stat-quotes">0</strong></div>
             <div class="workspace-stat"><span>Relances envoyées</span><strong id="stat-reminders">0</strong></div>
@@ -234,7 +242,7 @@
             </div>
             <div id="reminder-history" class="workspace-list"></div>
           </section>
-          <p id="workspace-status" class="workspace-status" role="status" aria-live="polite"></p>
+          <p id="workspace-status" class="workspace-status" role="status" aria-live="polite"></p></div>
         </div>
       </section>
 
