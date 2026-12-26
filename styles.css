@@ -1269,3 +1269,5 @@ h2 {
     transition: none !important;
   }
 }
+
+[hidden] { display: none !important; }
