@@ -10,7 +10,8 @@
     <title>DevisRelance — Vos devis, relancés au bon moment</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="styles.css">
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase-js.js" defer></script>
+    <script src="supabase-config.js" defer></script>
     <script src="script.js" defer></script>
   </head>
   <body>
@@ -27,9 +28,10 @@
         <nav class="main-nav" aria-label="Navigation principale">
           <a href="#fonctionnement">Fonctionnement</a>
           <a href="#fonctionnalites">Fonctionnalités</a>
-          <a href="#workspace">Workspace</a>
+          <a href="#start" class="js-start">Workspace</a>
         </nav>
-        <a class="button button-small" href="#workspace">Ouvrir le workspace</a>
+        <a class="button button-small js-start" href="#start">Commencer</a>
+        <button id="logout-button" class="button button-small" type="button" hidden>Déconnexion</button>
       </div>
     </header>
 
@@ -41,8 +43,8 @@
             <h1>Vos devis méritent<br><span>une réponse.</span></h1>
             <p class="hero-lead">DevisRelance t’aide à suivre tes devis et à préparer tes relances, pour transformer plus d’opportunités en chantiers signés.</p>
             <div class="hero-actions">
-              <a class="button" href="#workspace">
-                Ouvrir le workspace
+              <a class="button js-start" href="#start">
+                Commencer
                 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 6l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
               </a>
               <a class="text-link" href="#fonctionnement">Voir comment ça marche</a>
@@ -168,28 +170,37 @@
               <span class="feature-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24"><path d="M6 4.5 18 12l-5.2 1.4L10 19 6 4.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
               </span>
-              <h3>Workspace local</h3>
-              <p>Tes données sont sauvegardées sur ton appareil, sans compte à créer.</p>
+              <h3>Workspace personnel</h3>
+              <p>Après connexion, tu retrouves uniquement tes clients, devis et relances.</p>
             </article>
           </div>
         </div>
       </section>
 
-      <section id="workspace" class="section workspace-section">
+      <section id="start" class="section auth-section" hidden>
+        <div class="container">
+          <div class="auth-card">
+            <p class="section-kicker">Commencer</p>
+            <h2>Connecte-toi pour accéder à ton workspace.</h2>
+            <p>Renseigne ton adresse e-mail. Tu recevras un lien de connexion sécurisé.</p>
+            <form id="magic-link-form" class="workspace-form">
+              <label>Adresse e-mail<input id="auth-email" type="email" autocomplete="email" required placeholder="toi@exemple.fr"></label>
+              <button id="magic-link-submit" class="button" type="submit">Recevoir le lien de connexion</button>
+            </form>
+            <p id="auth-status" class="workspace-status" role="status" aria-live="polite"></p>
+            <button id="local-workspace" class="text-link" type="button" hidden>Utiliser le workspace local</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="workspace" class="section workspace-section" hidden>
         <div class="container">
           <div class="section-heading">
             <p class="section-kicker">Espace de travail</p>
             <h2>Tes clients et tes relances.</h2>
-            <p>Ajoute tes clients, crée des devis et prépare tes relances. Connecte-toi pour retrouver tes données sur tes appareils.</p>
+            <p>Ajoute tes clients, crée des devis et prépare tes relances au même endroit.</p>
           </div>
-          <div class="workspace-panel" id="auth-panel"><h3>Mon compte</h3>
-<form id="auth-form" class="workspace-form">
-<label>E-mail<input id="auth-email" type="email" autocomplete="email" required></label>
-<label>Mot de passe<input id="auth-password" type="password" minlength="6" autocomplete="current-password" required></label>
-<div class="form-actions"><button class="button" type="submit">Connexion</button><button class="button button-secondary" id="signup" type="button">Créer un compte</button></div></form>
-<button class="button button-secondary" id="logout" type="button" hidden>Déconnexion</button>
-<p id="cloud-status" role="status"></p></div><div id="cloud-workspace" hidden>
-<div class="workspace-stats" aria-label="Statistiques du workspace">
+          <div class="workspace-stats" aria-label="Statistiques du workspace">
             <div class="workspace-stat"><span>Clients</span><strong id="stat-clients">0</strong></div>
             <div class="workspace-stat"><span>Devis en attente</span><strong id="stat-quotes">0</strong></div>
             <div class="workspace-stat"><span>Relances envoyées</span><strong id="stat-reminders">0</strong></div>
@@ -242,7 +253,7 @@
             </div>
             <div id="reminder-history" class="workspace-list"></div>
           </section>
-          <p id="workspace-status" class="workspace-status" role="status" aria-live="polite"></p></div>
+          <p id="workspace-status" class="workspace-status" role="status" aria-live="polite"></p>
         </div>
       </section>
 
@@ -252,7 +263,7 @@
             <p class="section-kicker">Prêt à avancer ?</p>
             <h2>Tes clients et tes devis au même endroit.</h2>
             <p>Ouvre ton workspace et prépare ta première relance.</p>
-            <a class="button" href="#workspace">Ouvrir le workspace</a>
+            <a class="button js-start" href="#start">Commencer</a>
           </div>
         </div>
       </section>
@@ -270,7 +281,7 @@
         <p>© <span id="year"></span> DevisRelance</p>
         <nav aria-label="Navigation de pied de page">
           <a href="#fonctionnement">Fonctionnement</a>
-          <a href="#workspace">Workspace</a>
+          <a href="#start" class="js-start">Workspace</a>
         </nav>
       </div>
     </footer>

@@ -1,5 +1,12 @@
 const STORAGE_KEY = 'devisrelance.workspace.v1';
 
+const startSection = document.querySelector('#start');
+const workspaceSection = document.querySelector('#workspace');
+const magicLinkForm = document.querySelector('#magic-link-form');
+const authEmail = document.querySelector('#auth-email');
+const authStatus = document.querySelector('#auth-status');
+const localWorkspaceButton = document.querySelector('#local-workspace');
+const logoutButton = document.querySelector('#logout-button');
 const clientForm = document.querySelector('#client-form');
 const quoteForm = document.querySelector('#quote-form');
 const clientList = document.querySelector('#client-list');
@@ -14,6 +21,24 @@ const reminderBody = document.querySelector('#reminder-body');
 const selectionHelp = document.querySelector('#selection-help');
 const workspaceStatus = document.querySelector('#workspace-status');
 
+const supabaseConfig = window.SUPABASE_CONFIG || {};
+let supabase = null;
+
+if (supabaseConfig.url && supabaseConfig.anonKey && window.supabase) {
+  try {
+    supabase = window.supabase.createClient(supabaseConfig.url, supabaseConfig.anonKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true
+      }
+    });
+  } catch {
+    supabase = null;
+  }
+}
+
+let currentUser = null;
 let selectedQuoteIds = new Set();
 let activeReminderQuoteIds = [];
 
@@ -28,22 +53,21 @@ const loadState = () => {
   return { clients: [], quotes: [], reminders: [] };
 };
 
-let state = {clients:[],quotes:[],reminders:[]};
-let cloud=null, userId=null, pending=Promise.resolve();
-const cloudStatus = msg => {document.querySelector('#cloud-status').textContent=msg;};
+let state = loadState();
 
 const uid = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+const isRemote = () => Boolean(supabase && currentUser);
 
 const saveState = () => {
-  if (!cloud || !userId) return false;
-  const id=userId, data=JSON.parse(JSON.stringify(state));
-  pending=pending.then(async()=>{
-    const {error}=await cloud.from('workspaces').upsert({user_id:id,data,updated_at:new Date().toISOString()});
-    if(error) throw error;
-    cloudStatus('Données synchronisées.');
-  }).catch(e=>cloudStatus('Échec de sauvegarde : '+e.message));
-  return true;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    return true;
+  } catch {
+    setStatus('Impossible de sauvegarder les données sur cet appareil.');
+    return false;
+  }
 };
+
 const setStatus = (message) => {
   workspaceStatus.textContent = message;
 };
@@ -185,7 +209,150 @@ const render = () => {
   updateComposeButton();
 };
 
-clientForm.addEventListener('submit', (event) => {
+const mapClient = (row) => ({
+  id: row.id,
+  name: row.name,
+  company: row.company || '',
+  email: row.email,
+  createdAt: row.created_at
+});
+
+const mapQuote = (row) => ({
+  id: row.id,
+  number: row.number,
+  clientId: row.client_id,
+  amount: Number(row.amount),
+  createdAt: row.created_at
+});
+
+const mapReminder = (row) => ({
+  id: row.id,
+  clientId: row.client_id,
+  quoteIds: row.quote_ids || [],
+  subject: row.subject,
+  body: row.body,
+  status: row.status,
+  createdAt: row.created_at,
+  sentAt: row.sent_at
+});
+
+const loadSupabaseData = async () => {
+  if (!isRemote()) {
+    return;
+  }
+  const [clientsResult, quotesResult, remindersResult] = await Promise.all([
+    supabase.from('clients').select('*').eq('user_id', currentUser.id).order('created_at'),
+    supabase.from('quotes').select('*').eq('user_id', currentUser.id).order('created_at'),
+    supabase.from('reminders').select('*').eq('user_id', currentUser.id).order('created_at')
+  ]);
+  const error = clientsResult.error || quotesResult.error || remindersResult.error;
+  if (error) {
+    setStatus(error.message);
+    return;
+  }
+  state = {
+    clients: (clientsResult.data || []).map(mapClient),
+    quotes: (quotesResult.data || []).map(mapQuote),
+    reminders: (remindersResult.data || []).map(mapReminder)
+  };
+  render();
+};
+
+const showLanding = () => {
+  document.body.classList.remove('focus-mode');
+  startSection.hidden = true;
+  workspaceSection.hidden = true;
+  logoutButton.hidden = true;
+  document.querySelectorAll('.js-start').forEach((element) => { element.hidden = false; });
+};
+
+const showAuth = () => {
+  if (currentUser) {
+    showWorkspace();
+    return;
+  }
+  document.body.classList.add('focus-mode');
+  workspaceSection.hidden = true;
+  startSection.hidden = false;
+  logoutButton.hidden = true;
+  document.querySelectorAll('.js-start').forEach((element) => { element.hidden = true; });
+  if (!supabase) {
+    magicLinkForm.hidden = true;
+    localWorkspaceButton.hidden = false;
+    authStatus.textContent = 'La connexion Supabase n’est pas configurée. Tu peux utiliser le workspace local.';
+  } else {
+    magicLinkForm.hidden = false;
+    localWorkspaceButton.hidden = true;
+    authStatus.textContent = '';
+  }
+  startSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+
+const showWorkspace = async () => {
+  document.body.classList.add('focus-mode');
+  startSection.hidden = true;
+  workspaceSection.hidden = false;
+  document.querySelectorAll('.js-start').forEach((element) => { element.hidden = true; });
+  logoutButton.hidden = false;
+  logoutButton.textContent = currentUser ? 'Déconnexion' : 'Retour à l’accueil';
+  if (isRemote()) {
+    await loadSupabaseData();
+  } else {
+    state = loadState();
+    render();
+  }
+  workspaceSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+
+document.querySelectorAll('.js-start').forEach((element) => {
+  element.addEventListener('click', (event) => {
+    event.preventDefault();
+    if (currentUser) {
+      showWorkspace();
+    } else {
+      showAuth();
+    }
+  });
+});
+
+logoutButton.addEventListener('click', async () => {
+  if (isRemote()) {
+    await supabase.auth.signOut();
+  } else {
+    state = loadState();
+    showLanding();
+  }
+});
+
+localWorkspaceButton.addEventListener('click', () => {
+  showWorkspace();
+});
+
+magicLinkForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!supabase) {
+    return;
+  }
+  const email = authEmail.value.trim();
+  const submitButton = document.querySelector('#magic-link-submit');
+  submitButton.disabled = true;
+  const { error } = await supabase.auth.signInWithOtp({
+    email,
+    options: {
+      emailRedirectTo: window.location.href.split('#')[0],
+      shouldCreateUser: true
+    }
+  });
+  submitButton.disabled = false;
+  if (error) {
+    authStatus.textContent = error.message;
+    return;
+  }
+  authStatus.textContent = 'Vérifie ta boîte mail et clique sur le lien de connexion.';
+  magicLinkForm.reset();
+});
+
+clientForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   const name = document.querySelector('#client-name').value.trim();
   const company = document.querySelector('#client-company').value.trim();
@@ -198,6 +365,17 @@ clientForm.addEventListener('submit', (event) => {
     setStatus('Un client avec cet e-mail existe déjà.');
     return;
   }
+  if (isRemote()) {
+    const { error } = await supabase.from('clients').insert({ user_id: currentUser.id, name, company, email });
+    if (error) {
+      setStatus(error.message);
+      return;
+    }
+    clientForm.reset();
+    await loadSupabaseData();
+    setStatus('Client ajouté.');
+    return;
+  }
   state.clients.push({ id: uid(), name, company, email, createdAt: new Date().toISOString() });
   saveState();
   clientForm.reset();
@@ -205,7 +383,7 @@ clientForm.addEventListener('submit', (event) => {
   setStatus('Client ajouté.');
 });
 
-quoteForm.addEventListener('submit', (event) => {
+quoteForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   const clientId = quoteClient.value;
   const amount = Number(document.querySelector('#quote-amount').value);
@@ -218,6 +396,17 @@ quoteForm.addEventListener('submit', (event) => {
     return;
   }
   const number = `DR-${String(Date.now()).slice(-8)}`;
+  if (isRemote()) {
+    const { error } = await supabase.from('quotes').insert({ user_id: currentUser.id, client_id: clientId, number, amount });
+    if (error) {
+      setStatus(error.message);
+      return;
+    }
+    quoteForm.reset();
+    await loadSupabaseData();
+    setStatus('Devis créé.');
+    return;
+  }
   state.quotes.push({ id: uid(), number, clientId, amount, createdAt: new Date().toISOString() });
   saveState();
   quoteForm.reset();
@@ -225,7 +414,7 @@ quoteForm.addEventListener('submit', (event) => {
   setStatus('Devis créé.');
 });
 
-clientList.addEventListener('click', (event) => {
+clientList.addEventListener('click', async (event) => {
   const button = event.target.closest('button[data-action]');
   if (!button) {
     return;
@@ -235,24 +424,34 @@ clientList.addEventListener('click', (event) => {
     quoteClient.value = id;
     document.querySelector('#quote-amount').focus();
     quoteForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
   }
   if (action === 'delete-client') {
     const client = getClient(id);
     if (!client || !window.confirm(`Supprimer ${client.name}, ses devis et ses relances ?`)) {
       return;
     }
-    const quoteIds = state.quotes.filter((quote) => quote.clientId === id).map((quote) => quote.id);
-    state.clients = state.clients.filter((item) => item.id !== id);
-    state.quotes = state.quotes.filter((quote) => quote.clientId !== id);
-    state.reminders = state.reminders.filter((reminder) => reminder.clientId !== id);
-    selectedQuoteIds = new Set([...selectedQuoteIds].filter((quoteId) => !quoteIds.includes(quoteId)));
-    saveState();
-    render();
+    if (isRemote()) {
+      const { error } = await supabase.from('clients').delete().eq('id', id).eq('user_id', currentUser.id);
+      if (error) {
+        setStatus(error.message);
+        return;
+      }
+      await loadSupabaseData();
+    } else {
+      const quoteIds = state.quotes.filter((quote) => quote.clientId === id).map((quote) => quote.id);
+      state.clients = state.clients.filter((item) => item.id !== id);
+      state.quotes = state.quotes.filter((quote) => quote.clientId !== id);
+      state.reminders = state.reminders.filter((reminder) => reminder.clientId !== id);
+      selectedQuoteIds = new Set([...selectedQuoteIds].filter((quoteId) => !quoteIds.includes(quoteId)));
+      saveState();
+      render();
+    }
     setStatus('Client supprimé.');
   }
 });
 
-quoteList.addEventListener('click', (event) => {
+quoteList.addEventListener('click', async (event) => {
   const button = event.target.closest('button[data-action="delete-quote"]');
   if (!button) {
     return;
@@ -261,14 +460,36 @@ quoteList.addEventListener('click', (event) => {
   if (!window.confirm('Supprimer ce devis ?')) {
     return;
   }
-  state.quotes = state.quotes.filter((quote) => quote.id !== id);
-  state.reminders = state.reminders.map((reminder) => ({
-    ...reminder,
-    quoteIds: reminder.quoteIds.filter((quoteId) => quoteId !== id)
-  })).filter((reminder) => reminder.quoteIds.length);
-  selectedQuoteIds.delete(id);
-  saveState();
-  render();
+  if (isRemote()) {
+    const { error } = await supabase.from('quotes').delete().eq('id', id).eq('user_id', currentUser.id);
+    if (error) {
+      setStatus(error.message);
+      return;
+    }
+    const { data: reminders, error: remindersError } = await supabase.from('reminders').select('id, quote_ids').eq('user_id', currentUser.id).contains('quote_ids', [id]);
+    if (remindersError) {
+      setStatus(remindersError.message);
+      return;
+    }
+    for (const reminder of reminders || []) {
+      const quoteIds = reminder.quote_ids.filter((quoteId) => quoteId !== id);
+      if (quoteIds.length) {
+        await supabase.from('reminders').update({ quote_ids: quoteIds }).eq('id', reminder.id);
+      } else {
+        await supabase.from('reminders').delete().eq('id', reminder.id);
+      }
+    }
+    await loadSupabaseData();
+  } else {
+    state.quotes = state.quotes.filter((quote) => quote.id !== id);
+    state.reminders = state.reminders.map((reminder) => ({
+      ...reminder,
+      quoteIds: reminder.quoteIds.filter((quoteId) => quoteId !== id)
+    })).filter((reminder) => reminder.quoteIds.length);
+    selectedQuoteIds.delete(id);
+    saveState();
+    render();
+  }
   setStatus('Devis supprimé.');
 });
 
@@ -303,7 +524,7 @@ composeReminder.addEventListener('click', () => {
   reminderComposer.scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
 
-document.querySelector('#open-email').addEventListener('click', () => {
+document.querySelector('#open-email').addEventListener('click', async () => {
   if (!activeReminderQuoteIds.length) {
     return;
   }
@@ -312,12 +533,31 @@ document.querySelector('#open-email').addEventListener('click', () => {
   const subject = reminderSubject.value.trim() || 'Relance de votre devis';
   const body = reminderBody.value.trim();
   const createdAt = new Date().toISOString();
-  clientIds.forEach((clientId) => {
-    const quoteIds = quotes.filter((quote) => quote.clientId === clientId).map((quote) => quote.id);
-    state.reminders.push({ id: uid(), clientId, quoteIds, subject, body, createdAt, status: 'prepared' });
-  });
   const recipients = clientIds.map((clientId) => getClient(clientId)?.email).filter(Boolean).join(',');
-  saveState();
+  if (isRemote()) {
+    for (const clientId of clientIds) {
+      const quoteIds = quotes.filter((quote) => quote.clientId === clientId).map((quote) => quote.id);
+      const { error } = await supabase.from('reminders').insert({
+        user_id: currentUser.id,
+        client_id: clientId,
+        quote_ids: quoteIds,
+        subject,
+        body,
+        status: 'prepared'
+      });
+      if (error) {
+        setStatus(error.message);
+        return;
+      }
+    }
+    await loadSupabaseData();
+  } else {
+    clientIds.forEach((clientId) => {
+      const quoteIds = quotes.filter((quote) => quote.clientId === clientId).map((quote) => quote.id);
+      state.reminders.push({ id: uid(), clientId, quoteIds, subject, body, createdAt, status: 'prepared' });
+    });
+    saveState();
+  }
   reminderComposer.hidden = true;
   selectedQuoteIds.clear();
   activeReminderQuoteIds = [];
@@ -338,7 +578,7 @@ document.querySelector('#copy-reminder').addEventListener('click', async () => {
   }
 });
 
-reminderHistory.addEventListener('click', (event) => {
+reminderHistory.addEventListener('click', async (event) => {
   const button = event.target.closest('button[data-action="mark-sent"]');
   if (!button) {
     return;
@@ -347,54 +587,46 @@ reminderHistory.addEventListener('click', (event) => {
   if (!reminder) {
     return;
   }
-  reminder.status = 'sent';
-  reminder.sentAt = new Date().toISOString();
-  saveState();
-  render();
+  if (isRemote()) {
+    const { error } = await supabase.from('reminders').update({ status: 'sent', sent_at: new Date().toISOString() }).eq('id', reminder.id).eq('user_id', currentUser.id);
+    if (error) {
+      setStatus(error.message);
+      return;
+    }
+    await loadSupabaseData();
+  } else {
+    reminder.status = 'sent';
+    reminder.sentAt = new Date().toISOString();
+    saveState();
+    render();
+  }
   setStatus('Relance marquée comme envoyée.');
 });
 
+const initializeAuth = async () => {
+  if (!supabase) {
+    showLanding();
+    return;
+  }
+  const { data } = await supabase.auth.getSession();
+  currentUser = data.session?.user || null;
+  if (currentUser) {
+    await showWorkspace();
+  } else {
+    showLanding();
+  }
+  supabase.auth.onAuthStateChange((event, session) => {
+    currentUser = session?.user || null;
+    if (event === 'SIGNED_IN' && currentUser) {
+      showWorkspace();
+    }
+    if (event === 'SIGNED_OUT') {
+      state = loadState();
+      showLanding();
+    }
+  });
+};
+
 document.querySelector('#year').textContent = new Date().getFullYear();
 render();
-
-const initCloud = async () => {
- const form=document.querySelector('#auth-form'), logout=document.querySelector('#logout'), workspace=document.querySelector('#cloud-workspace');
- if(!globalThis.supabase){cloudStatus('Service indisponible.');return;}
- cloud=globalThis.supabase.createClient('https://qbcivobvekcccjcmhdso.supabase.co','sb_publishable_BR4_JBjG42i6tWHuO65NKA___TysnVb');
- const open=async session=>{
-  workspace.hidden=true; form.hidden=!!session; logout.hidden=!session;
-  if(!session){userId=null;state={clients:[],quotes:[],reminders:[]};selectedQuoteIds.clear();render();return;}
-  cloudStatus('Chargement…');
-  const id=session.user.id;
-  const {data,error}=await cloud.from('workspaces').select('data').eq('user_id',id).maybeSingle();
-  if(error){cloudStatus('Chargement impossible : '+error.message);return;}
-  userId=id;
-  if(data){
-    if(!data.data || !['clients','quotes','reminders'].every(k=>Array.isArray(data.data[k]))){cloudStatus('Données non reconnues.');return;}
-    state=data.data;
-  } else {
-    state={clients:[],quotes:[],reminders:[]};
-    const local=loadState();
-    if(local.clients.length && confirm('Importer les données locales dans ce compte ?')){state=local;saveState();}
-  }
-  selectedQuoteIds.clear();activeReminderQuoteIds=[];document.querySelector('#reminder-composer').hidden=true;
-  render();workspace.hidden=false;cloudStatus('Connecté : '+session.user.email);
- };
- let busy=false;
- const auth=async signup=>{
-  if(busy)return;busy=true;
-  try{
-   const email=document.querySelector('#auth-email').value.trim(),password=document.querySelector('#auth-password').value;
-   if(!email||password.length<6){cloudStatus('Renseigne ton e-mail et un mot de passe de 6 caractères minimum.');return;}
-   const {data,error}=signup?await cloud.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}}):await cloud.auth.signInWithPassword({email,password});
-   if(error)throw error;
-   if(data.session){form.reset();await open(data.session);}
-   else cloudStatus('Vérifie ton e-mail pour confirmer ton compte.');
-  }catch(e){cloudStatus(e.message);}finally{busy=false;}
- };
- form.addEventListener('submit',e=>{e.preventDefault();auth(false);});
- document.querySelector('#signup').addEventListener('click',()=>auth(true));
- logout.addEventListener('click',async()=>{await pending;const {error}=await cloud.auth.signOut();if(error){cloudStatus(error.message);return;}await open(null);cloudStatus('Déconnecté.');});
- const {data,error}=await cloud.auth.getSession();if(error){cloudStatus(error.message);return;}await open(data.session);
-};
-initCloud().catch(e=>cloudStatus(e.message));
+initializeAuth();
