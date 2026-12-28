@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.14"
+          enable-cache: true
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Install dependencies
+        run: bash tools/install.sh
+      - name: Check app
+        run: bun run check
+      - name: Typecheck web
+        run: bunx tsc --noEmit -p apps/web/tsconfig.json
+      - name: Test web
+        run: bunx nx run web:test
+      - name: Test API and database
+        run: bash tools/uv.sh run --all-packages --with pytest --with pytest-asyncio pytest -q --asyncio-mode=auto apps/api/tests packages/py/db/tests --ignore=apps/api/tests/test_metrics.py
