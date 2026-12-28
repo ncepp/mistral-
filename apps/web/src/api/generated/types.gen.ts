@@ -19,6 +19,64 @@ export type DependencyStatus = {
 };
 
 /**
+ * ExpenseInput
+ */
+export type ExpenseInput = {
+    /**
+     * Amount Cents
+     */
+    amount_cents: number;
+    /**
+     * Category
+     */
+    category: 'alimentation' | 'logement' | 'transport' | 'loisirs' | 'sante' | 'autres';
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Spent On
+     */
+    spent_on: string;
+};
+
+/**
+ * ExpenseResponse
+ */
+export type ExpenseResponse = {
+    /**
+     * Amount Cents
+     */
+    amount_cents: number;
+    /**
+     * Category
+     */
+    category: 'alimentation' | 'logement' | 'transport' | 'loisirs' | 'sante' | 'autres';
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Spent On
+     */
+    spent_on: string;
+};
+
+/**
+ * HTTPValidationError
+ */
+export type HttpValidationError = {
+    /**
+     * Detail
+     */
+    detail?: Array<ValidationError>;
+};
+
+/**
  * HealthResponse
  */
 export type HealthResponse = {
@@ -37,6 +95,137 @@ export type HealthResponse = {
      */
     status: 'ok' | 'degraded';
 };
+
+/**
+ * ValidationError
+ */
+export type ValidationError = {
+    /**
+     * Context
+     */
+    ctx?: {
+        [key: string]: unknown;
+    };
+    /**
+     * Input
+     */
+    input?: unknown;
+    /**
+     * Location
+     */
+    loc: Array<string | number>;
+    /**
+     * Message
+     */
+    msg: string;
+    /**
+     * Error Type
+     */
+    type: string;
+};
+
+export type ListExpensesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/expenses';
+};
+
+export type ListExpensesResponses = {
+    /**
+     * Response List Expenses
+     *
+     * Successful Response
+     */
+    200: Array<ExpenseResponse>;
+};
+
+export type ListExpensesResponse = ListExpensesResponses[keyof ListExpensesResponses];
+
+export type CreateExpenseData = {
+    body: ExpenseInput;
+    path?: never;
+    query?: never;
+    url: '/api/expenses';
+};
+
+export type CreateExpenseErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateExpenseError = CreateExpenseErrors[keyof CreateExpenseErrors];
+
+export type CreateExpenseResponses = {
+    /**
+     * Successful Response
+     */
+    201: ExpenseResponse;
+};
+
+export type CreateExpenseResponse = CreateExpenseResponses[keyof CreateExpenseResponses];
+
+export type DeleteExpenseData = {
+    body?: never;
+    path: {
+        /**
+         * Expense Id
+         */
+        expense_id: string;
+    };
+    query?: never;
+    url: '/api/expenses/{expense_id}';
+};
+
+export type DeleteExpenseErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteExpenseError = DeleteExpenseErrors[keyof DeleteExpenseErrors];
+
+export type DeleteExpenseResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteExpenseResponse = DeleteExpenseResponses[keyof DeleteExpenseResponses];
+
+export type UpdateExpenseData = {
+    body: ExpenseInput;
+    path: {
+        /**
+         * Expense Id
+         */
+        expense_id: string;
+    };
+    query?: never;
+    url: '/api/expenses/{expense_id}';
+};
+
+export type UpdateExpenseErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateExpenseError = UpdateExpenseErrors[keyof UpdateExpenseErrors];
+
+export type UpdateExpenseResponses = {
+    /**
+     * Successful Response
+     */
+    200: ExpenseResponse;
+};
+
+export type UpdateExpenseResponse = UpdateExpenseResponses[keyof UpdateExpenseResponses];
 
 export type HealthData = {
     body?: never;

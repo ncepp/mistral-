@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { HealthData, HealthResponses } from './types.gen';
+import type { CreateExpenseData, CreateExpenseErrors, CreateExpenseResponses, DeleteExpenseData, DeleteExpenseErrors, DeleteExpenseResponses, HealthData, HealthResponses, ListExpensesData, ListExpensesResponses, UpdateExpenseData, UpdateExpenseErrors, UpdateExpenseResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -17,6 +17,40 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
      */
     meta?: keyof ClientMeta extends never ? Record<string, unknown> : ClientMeta;
 };
+
+/**
+ * List Expenses
+ */
+export const listExpenses = <ThrowOnError extends boolean = false>(options?: Options<ListExpensesData, ThrowOnError>): RequestResult<ListExpensesResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListExpensesResponses, unknown, ThrowOnError>({ url: '/api/expenses', ...options });
+
+/**
+ * Create Expense
+ */
+export const createExpense = <ThrowOnError extends boolean = false>(options: Options<CreateExpenseData, ThrowOnError>): RequestResult<CreateExpenseResponses, CreateExpenseErrors, ThrowOnError> => (options.client ?? client).post<CreateExpenseResponses, CreateExpenseErrors, ThrowOnError>({
+    url: '/api/expenses',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete Expense
+ */
+export const deleteExpense = <ThrowOnError extends boolean = false>(options: Options<DeleteExpenseData, ThrowOnError>): RequestResult<DeleteExpenseResponses, DeleteExpenseErrors, ThrowOnError> => (options.client ?? client).delete<DeleteExpenseResponses, DeleteExpenseErrors, ThrowOnError>({ url: '/api/expenses/{expense_id}', ...options });
+
+/**
+ * Update Expense
+ */
+export const updateExpense = <ThrowOnError extends boolean = false>(options: Options<UpdateExpenseData, ThrowOnError>): RequestResult<UpdateExpenseResponses, UpdateExpenseErrors, ThrowOnError> => (options.client ?? client).put<UpdateExpenseResponses, UpdateExpenseErrors, ThrowOnError>({
+    url: '/api/expenses/{expense_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * Report dependency status; always answers 200

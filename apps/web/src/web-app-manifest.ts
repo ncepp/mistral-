@@ -2,7 +2,7 @@
 export const WEB_APP_MANIFEST_PATH = "/manifest.webmanifest";
 
 /** The color around the icons and behind the app while it opens. */
-export const WEB_APP_BACKGROUND = "#ffffff";
+export const WEB_APP_BACKGROUND = "#F5F5F7";
 
 /**
  * The web app manifest: what people install, in a window of its own on a computer or on a phone's
