@@ -1,46 +1,44 @@
-# DevisRelance
+# Clair
 
-Site vitrine et workspace DevisRelance avec authentification Supabase optionnelle.
+Application web de suivi de dépenses, inspirée d’Apple : interface minimaliste, graphiques soignés et palette 60/10/30.
 
 ## Fonctionnalités
 
-- Bouton « Commencer » et connexion par e-mail magic link
-- Workspace personnel après connexion
-- Gestion des clients et des devis
-- Sélection de plusieurs devis pour préparer une relance
-- Message personnalisable et envoi via l’application e-mail de l’utilisateur
-- Historique des relances avec confirmation d’envoi
-- Thèmes clair et sombre automatiques
-- Mode local de secours si Supabase n’est pas configuré
+- Saisie manuelle des dépenses en euros : libellé, montant, date et catégorie.
+- Modification et suppression des dépenses.
+- Total du mois, variation par rapport au mois précédent et historique sur six mois.
+- Répartition des dépenses du mois par catégorie.
+- Interface responsive en français.
 
-## Configuration Supabase
+## Stack
 
-Le projet Supabase doit contenir la migration `supabase/migrations/20261226180000_create_workspace.sql` avant d’utiliser les comptes.
+- Mistral App avec TanStack Start, FastAPI et Postgres.
+- Montants stockés en centimes pour éviter les erreurs d’arrondi.
 
-Dans **Authentication → URL Configuration**, configure :
-
-- Site URL : `https://ncepp.github.io/mistral-/`
-- Redirect URLs : `https://ncepp.github.io/mistral-/` et `http://localhost:8000/**`
-
-Dans GitHub **Settings → Secrets and variables → Actions**, ajoute :
-
-- `SUPABASE_URL`
-- `SUPABASE_PUBLISHABLE_KEY` ou `SUPABASE_ANON_KEY`
-
-Le workflow GitHub Pages génère alors `supabase-config.js` au build, sans committer les valeurs.
-
-## Technologies
-
-HTML, CSS, JavaScript et Supabase JS via CDN, sans dépendance locale.
-
-## Lancer le site
-
-Ouvrir `index.html` dans un navigateur, ou servir le dossier en local :
+## Lancer localement
 
 ```bash
-python3 -m http.server 8000 --bind 127.0.0.1
+mistral login
+bun run install-all
+mistral dev --no-open
 ```
 
-Puis ouvrir l’adresse locale affichée dans le terminal.
+Docker doit être disponible pour Postgres. Le gateway local affiche l’URL de l’application.
 
-Sans configuration Supabase, le workspace utilise le `localStorage` du navigateur et les données ne sont pas synchronisées entre les appareils.
+## Vérifications
+
+```bash
+bun run check
+bunx nx run web:test
+bunx tsc --noEmit -p apps/web/tsconfig.json
+```
+
+Les tests des dépenses et de la migration peuvent être lancés avec :
+
+```bash
+bash tools/uv.sh run --all-packages --with pytest --with pytest-asyncio pytest -q --asyncio-mode=auto apps/api/tests/test_expenses.py apps/api/tests/test_router_discovery.py packages/py/db/tests/test_expense_accessors.py packages/py/db/tests/test_migration_set.py
+```
+
+## Déploiement
+
+Cette version est livrée en code et en pull request, sans déploiement Studio. Le plan Free ne permet pas de déployer une app Mistral ; un déploiement ultérieur nécessite le pay-as-you-go ou Enterprise.
